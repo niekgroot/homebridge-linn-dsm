@@ -1,0 +1,117 @@
+{
+  "pluginAlias": "LinnDSM",
+  "pluginType": "platform",
+  "singular": true,
+  "customUi": true,
+  "headerDisplay": "Controls Linn DSM players over LPEC (TCP port 23). Each player is a separate receiver accessory: add it in the Home app with **Add Accessory**, using the bridge's setup code.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Platform name",
+        "type": "string",
+        "default": "Linn DSM",
+        "description": "Used as the log prefix."
+      },
+      "receivers": {
+        "title": "Receivers",
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "title": "Name",
+              "type": "string",
+              "required": true,
+              "placeholder": "Living Room Linn"
+            },
+            "host": {
+              "title": "IP address or hostname",
+              "type": "string",
+              "required": true,
+              "format": "hostname"
+            },
+            "port": {
+              "title": "LPEC port",
+              "type": "integer",
+              "default": 23,
+              "minimum": 1,
+              "maximum": 65535
+            },
+            "model": {
+              "title": "Model",
+              "type": "string",
+              "description": "Shown in HomeKit. Leave empty for the model the player reports."
+            },
+            "timeout": {
+              "title": "Response timeout (seconds)",
+              "type": "integer",
+              "default": 5,
+              "minimum": 1,
+              "maximum": 30
+            },
+            "inputs": {
+              "title": "Inputs",
+              "type": "array",
+              "description": "The inputs to show in HomeKit. Without any, the player's visible sources are shown, with the names set in the Linn app.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "title": "Name",
+                    "type": "string"
+                  },
+                  "source": {
+                    "title": "Source",
+                    "type": "string",
+                    "required": true,
+                    "description": "The source's system name, such as Playlist, Net Aux, HDMI1 or TOSLINK."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "layout": [
+    "name",
+    {
+      "key": "receivers",
+      "type": "array",
+      "orderable": false,
+      "buttonText": "Add receiver",
+      "items": [
+        "receivers[].name",
+        "receivers[].host",
+        {
+          "key": "receivers[].inputs",
+          "type": "array",
+          "orderable": true,
+          "buttonText": "Add input",
+          "items": [
+            {
+              "type": "flex",
+              "flex-flow": "row wrap",
+              "items": [
+                "receivers[].inputs[].name",
+                "receivers[].inputs[].source"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "fieldset",
+          "title": "Advanced",
+          "expandable": true,
+          "items": [
+            "receivers[].port",
+            "receivers[].model",
+            "receivers[].timeout"
+          ]
+        }
+      ]
+    }
+  ]
+}

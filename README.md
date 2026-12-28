@@ -1,0 +1,124 @@
+# homebridge-linn-dsm
+
+## Homebridge plugin
+
+This plugin connects Homebridge to Linn DSM network players over the network. Each player appears in HomeKit as an AV receiver.
+
+With it, you can control the player from the Apple Home app, the Remote in Control Center, Siri and HomeKit automations:
+
+- Turn the player on and off (standby).
+- Choose its input source.
+- Set its volume and mute it, and use the Remote's volume buttons.
+- See changes made on the player itself, with its remote, or in the Linn app, as they happen.
+
+It does not control playback: no play, pause, tracks, presets or Songcast groups.
+
+It was developed with a Sneaky DSM (software 4.117.592). Other DSM and DS players use the same protocol, but were not tested. A player without volume control only gets power and inputs.
+
+### Protocol
+
+The plugin uses Linn's [LPEC](https://docs.linn.co.uk/wiki/index.php/Developer:LPEC) (Linn Protocol for Eventing and Control): lines of text over TCP port 23. It gives access to the same OpenHome services (`Product` and `Volume`) that the Linn app uses over UPnP. Compared with UPnP, it needs no discovery, has a fixed port, and sends changes over the connection the plugin opens, so the player never has to connect back to Homebridge. That makes it work from a Docker container or another network segment without extra ports.
+
+LPEC has no password and no encryption, and there is nothing to turn on: anything that can reach port 23 of the player can control it.
+
+A player accepts about four LPEC connections. The plugin keeps one open; **Test** and `lpec-cli.js` briefly use another.
+
+### Setup
+
+1. Give the player a fixed IP address, or reserve one in the DHCP server.
+2. In the plugin's settings, add a receiver, enter its name and address, and press **Test**. It should show the model, the current input and the volume.
+3. Save, and restart Homebridge.
+4. [Add the receiver to the Home app](#adding-the-receiver-to-the-home-app).
+
+### Configuration
+
+Configure the plugin in the Homebridge Config UI. Its settings page has a card per receiver, with:
+
+- **Name** and **IP address or hostname**.
+- **Test**, which reads the player's state, sources, model, serial number and software version, and shows them or the error. It never turns the player on or changes it. The page tests each receiver when it opens.
+- **Inputs**: leave this empty to show the player's visible sources, with the names set in the Linn app. To show fewer, or with other names or in another order, press **Choose inputs** after a test, and change the list.
+- **Advanced**: LPEC port, model and response timeout.
+
+Save with the settings window's Save button, then restart Homebridge for the plugin to use the changes.
+
+In the Homebridge config, the settings are stored as:
+
+```json
+{
+    "platform": "LinnDSM",
+    "name": "Linn DSM",
+    "receivers": [
+        {
+            "name": "Living Room Linn",
+            "host": "192.0.2.40",
+            "inputs": [
+                { "name": "Television", "source": "TOSLINK" },
+                { "name": "AirPlay", "source": "Net Aux" },
+                { "name": "Radio", "source": "Radio" }
+            ]
+        }
+    ]
+}
+```
+
+| Option | Default | |
+|---|---|---|
+| `name` | `Linn <host>` | Name of the receiver in HomeKit. |
+| `host` | | IP address or hostname of the player. |
+| `port` | `23` | LPEC TCP port. |
+| `inputs` | the player's visible sources | Inputs to show, each a `source` and a `name`. |
+| `model` | as reported | Model shown in HomeKit. |
+| `timeout` | `5` | Seconds to wait for the player to connect or reply. |
+
+A `source` is the source's system name, which stays the same when the source is renamed. Names include `Playlist`, `Radio`, `UPnP AV`, `Songcast`, `Net Aux` (AirPlay), `Spotify`, `Roon`, `Bluetooth`, `Analog`, `Phono`, `SPDIF`, `TOSLINK`, `HDMI1` and `HDMI ARC`, some with a number. `node lpec-cli.js <host> sources` lists those a player has.
+
+### Adding the receiver to the Home app
+
+HomeKit shows only one television or receiver per bridge, so each player is published as a separate accessory and not through the bridge. After restarting Homebridge, add it in the Home app with **Add Accessory** → **More options…**, and enter the Homebridge bridge's setup code (also shown in the log). Do this once per player. On the first start, wait until the log says it is connected to the player, so its inputs are known.
+
+The accessory's identity is its host and port: changing one of these makes it a new accessory, which has to be added again.
+
+### Accessories and controls
+
+- **Power** (Active) puts the player in standby or takes it out. A Sneaky DSM woke in about 0.2 seconds.
+- **Inputs**: choosing an input of a player in standby turns it on first. Without configured inputs, sources that are added, renamed, hidden or shown in the Linn app follow in HomeKit. A name set in the Home app is kept. If the player is on a source that is not one of the inputs, this is logged.
+- **Volume** is the number the Linn app shows, not a percentage of the maximum. More than the volume limit set on the player is set to that limit: with a limit of 80, asking Siri for 100% gives 80. **Check that limit**: a request for full volume is carried out up to it. The Home app does not show volume; it is used by the Remote's volume buttons (one step per press), Siri and automations.
+- **Startup volume and input**: when it wakes, the player can set its own startup volume and source. A Sneaky DSM did: a volume set while it was in standby was replaced when it woke. An input chosen in HomeKit is selected after that, so it is kept. For a volume at power on, change the startup volume on the player, or set the volume once it is on.
+- **Mute** mutes the player.
+- **Names and visibility** set in the Home app, and the model, serial number, software version and sources the player reported, are kept across restarts, in `linn-dsm/` in the Homebridge storage folder.
+
+### Connection
+
+| | |
+|---|---|
+| Connect, and each reply | 5 seconds (`timeout`) |
+| Check that the connection works, and that power and input are as shown | Every 30 seconds |
+| Reconnect after the connection is lost | After 1 second, then after 2, 5, 10 and every 30 seconds |
+| Shown as off | When the connection is lost and two attempts in a row to restore it fail. This is logged, as is the connection's return. |
+| Command from HomeKit while not connected | Connects at once. If that fails, the error is logged and HomeKit shows no response. |
+
+### Checking the connection
+
+`lpec-cli.js` sends single commands with the plugin's own LPEC client:
+
+```
+node lpec-cli.js 192.0.2.40 status
+node lpec-cli.js 192.0.2.40 sources
+node lpec-cli.js 192.0.2.40 watch
+node lpec-cli.js 192.0.2.40 power on
+node lpec-cli.js 192.0.2.40 source Net Aux
+node lpec-cli.js 192.0.2.40 volume 25
+node lpec-cli.js --debug 192.0.2.40 mute on
+```
+
+Commands: `status`, `sources`, `watch` (shows changes until stopped with Ctrl-C), `power on|off`, `volume 0-100|up|down`, `mute on|off`, `source SYSTEM_NAME`. `--debug` shows the lines sent and received.
+
+### Files
+
+- `index.js`: the platform; publishes a receiver accessory per configured player.
+- `receiverAccessory.js`: the receiver, speaker and input services, and HomeKit handlers.
+- `Lpec.js`: the LPEC client (connection, subscriptions, commands).
+- `StoredSettings.js`: what is kept per receiver in the Homebridge storage folder.
+- `lpec-cli.js`: command-line connection check.
+- `homebridge-ui/`: the settings page (`public/`) and its server (`server.js`), which runs the read-only test.
+- `config.schema.json`: the configuration schema.

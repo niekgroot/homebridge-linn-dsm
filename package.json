@@ -1,0 +1,30 @@
+{
+  "private": true,
+  "displayName": "Linn DSM",
+  "name": "homebridge-linn-dsm",
+  "version": "1.0.0",
+  "license": "MIT",
+  "description": "Homebridge plugin for Linn DSM players, controlled as an AV receiver with LPEC (Linn Protocol for Eventing and Control)",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/niekgroot/homebridge-linn-dsm.git"
+  },
+  "bugs": {
+    "url": "https://github.com/niekgroot/homebridge-linn-dsm/issues"
+  },
+  "main": "index.js",
+  "keywords": [
+    "homebridge-plugin",
+    "linn",
+    "dsm",
+    "lpec",
+    "receiver"
+  ],
+  "engines": {
+    "node": ">=18.0.0",
+    "homebridge": ">=1.6.0"
+  },
+  "dependencies": {
+    "@homebridge/plugin-ui-utils": "^1.0.3"
+  }
+}
