@@ -13,8 +13,11 @@ class LinnDSMUiServer extends HomebridgePluginUiServer {
     constructor() {
         super();
         this.onRequest('/test', this.test.bind(this));
-        // The sources saved for a player, which need not be reachable for it
-        this.onRequest('/known', ({ host, port }) => ({ sources: readStored(this.file(String(host), port)).sources }));
+        // What is saved for a player, which need not be reachable for it
+        this.onRequest('/known', ({ host, port }) => {
+            const { model, sources } = readStored(this.file(String(host), port));
+            return { model: model ?? '', sources };
+        });
         this.ready();
     }
 

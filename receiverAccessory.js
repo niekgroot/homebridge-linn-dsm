@@ -86,9 +86,9 @@ class LinnReceiver {
             .onSet(value => this.volumeStep(value === C.VolumeSelector.INCREMENT));
         this.tv.addLinkedService(this.speaker);
 
-        const configured = this.configuredInputs();
-        this.automaticInputs = !configured.length;
-        for (const input of this.automaticInputs ? this.stored.sources : configured) this.addInput(input);
+        const inputs = this.configuredInputs();
+        if (!inputs.length) this.log.warn(`${this.label}: no inputs configured; Test in the plugin's settings adds them`);
+        for (const input of inputs) this.addInput(input);
     }
 
     // The inputs from the configuration; a source given more than once is used once
@@ -120,7 +120,7 @@ class LinnReceiver {
             .setCharacteristic(C.CurrentVisibilityState, visibility)
             .setCharacteristic(C.TargetVisibilityState, visibility);
         // The Home app also sets names that were not changed: those are not
-        // kept, so a new name set in the Linn app is taken over
+        // kept, so a new name in the configuration is taken over
         service.getCharacteristic(C.ConfiguredName)
             .onSet(value => this.storeInput(systemName, { name: value === input.name ? undefined : value }));
         service.getCharacteristic(C.TargetVisibilityState)
@@ -144,38 +144,13 @@ class LinnReceiver {
         return T.OTHER;
     }
 
-    // Without configured inputs, follow the player's visible sources: add new
-    // ones, take over new names, and remove those that are gone or hidden
-    followSources() {
-        if (!this.automaticInputs) return;
-        const visible = this.player.state.sources.filter(source => source.visible);
-        if (!visible.length) return;
-        for (const [id, input] of this.inputs) {
-            if (visible.some(source => source.systemName === input.systemName)) continue;
-            this.tv.removeLinkedService(input.service);
-            this.accessory.removeService(input.service);
-            this.inputs.delete(id);
-        }
-        for (const source of visible) {
-            const input = this.inputs.get(identifier(source.systemName));
-            if (!input) {
-                this.addInput(source);
-            } else if (input.name !== source.name) {
-                input.name = source.name;
-                if (!this.stored.inputs[source.systemName]?.name) {
-                    input.service.updateCharacteristic(this.Characteristic.ConfiguredName, source.name);
-                }
-            }
-        }
-    }
-
     // --- State from the player ---
 
     onConnected() {
         const { model, sources } = this.player.state;
         this.log.info(`${this.label}: connected to ${this.config.host}`);
         for (const { systemName } of this.inputs.values()) {
-            if (!this.automaticInputs && !sources.some(source => source.systemName === systemName)) {
+            if (!sources.some(source => source.systemName === systemName)) {
                 this.log.warn(`${this.label}: the player has no source "${systemName}"; it has ` +
                     sources.filter(source => source.visible).map(source => `"${source.systemName}"`).join(', '));
             }
@@ -196,7 +171,6 @@ class LinnReceiver {
         if (sources !== this.knownSources) {
             this.knownSources = sources;
             if (learn(this.stored, { sources })) this.store();
-            this.followSources();
         }
         this.state.power = Boolean(power);
         if (volume !== null) this.state.volume = Math.min(100, volume);

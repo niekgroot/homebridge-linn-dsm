@@ -1,6 +1,6 @@
 // Custom settings page. Changes are passed to the Homebridge settings window with
 // updatePluginConfig(); its Save button writes them to the config. Testing a
-// receiver only reads from it (see ../server.js).
+// receiver only reads from it, and fills in its model and inputs (see ../server.js).
 const PLATFORM_NAME = 'LinnDSM';
 const DEFAULT_NAME = 'Linn DSM'; // shown as the log prefix
 const DEFAULTS = { port: 23, timeout: 5 };
@@ -163,6 +163,19 @@ function field(receiver, key, label, { type = 'text', placeholder = '', note = '
     ]);
 }
 
+// Fill in what is known of a receiver where its fields are empty
+function fillIn(receiver, { model, sources = [] }) {
+    receiver.sources = sources;
+    if (!receiver.model.trim() && model) {
+        receiver.model = model;
+        const input = document.getElementById(`receiver-${receiver.key}-model`);
+        if (input) input.value = model;
+    }
+    if (!receiver.inputs.length) {
+        receiver.inputs = sources.map(({ systemName, name }) => ({ name, source: systemName }));
+    }
+}
+
 function testStatus(receiver) {
     const test = receiver.test;
     if (!test) return element('div', { className: 'note mt-1', textContent: 'Not tested yet.' });
@@ -181,10 +194,7 @@ function renderInputs(receiver) {
         element('div', { className: 'form-label', textContent: 'Inputs' }),
         element('div', {
             className: 'note mb-2',
-            textContent: receiver.inputs.length
-                ? 'Shown in this order. Sources added to the player later are not shown until you add them here.'
-                : 'None chosen: the player\'s visible sources are shown, with the names set in the Linn app' +
-                    (receiver.sources.length ? `: ${receiver.sources.map(source => source.name).join(', ')}.` : '.')
+            textContent: 'Shown in this order. The first test adds all the player\'s inputs: rename them, or remove those you do not want.'
         })
     ]);
 
@@ -244,23 +254,29 @@ function renderInputs(receiver) {
         ]));
     });
 
+    if (!receiver.inputs.length) {
+        box.append(element('div', { className: 'note mb-2', textContent: 'No inputs yet: test the receiver to add them.' }));
+    }
+
     const buttons = element('div', { className: 'd-flex flex-wrap gap-2' });
-    const addSource = ({ systemName, name }) => receiver.inputs.push({ name, source: systemName });
-    const missing = receiver.sources.filter(source => !receiver.inputs.some(input => input.source === source.systemName));
-    const addButton = (text, action) => {
-        const node = element('button', { className: 'btn btn-sm btn-outline-primary', type: 'button', textContent: text });
-        node.addEventListener('click', () => {
-            action();
+    const addButton = element('button', { className: 'btn btn-sm btn-outline-primary', type: 'button', textContent: 'Add input' });
+    addButton.addEventListener('click', () => {
+        receiver.inputs.push({ name: '', source: '' });
+        changed();
+    });
+    buttons.append(addButton);
+
+    // The sources the player has that are not listed yet
+    for (const { systemName, name } of receiver.sources) {
+        if (receiver.inputs.some(input => input.source === systemName)) continue;
+        const addReported = element('button', {
+            className: 'btn btn-sm btn-outline-success', type: 'button', textContent: `Add ${name}`
+        });
+        addReported.addEventListener('click', () => {
+            receiver.inputs.push({ name, source: systemName });
             changed();
         });
-        buttons.append(node);
-    };
-    if (!receiver.sources.length) {
-        box.append(element('div', { className: 'note', textContent: 'To choose inputs, test the player first: it lists its sources.' }));
-    } else if (!receiver.inputs.length) {
-        addButton('Choose inputs', () => missing.forEach(addSource));
-    } else {
-        for (const source of missing) addButton(`Add ${source.name}`, () => addSource(source));
+        buttons.append(addReported);
     }
     box.append(buttons);
     return box;
@@ -299,7 +315,7 @@ function renderReceiver(receiver, index) {
         element('summary', { textContent: 'Advanced' }),
         element('div', { className: 'row mt-2' }, [
             field(receiver, 'port', 'LPEC port', { type: 'number', width: 'col-sm-4' }),
-            field(receiver, 'model', 'Model', { width: 'col-sm-4', note: 'Shown in HomeKit. Empty: as reported.' }),
+            field(receiver, 'model', 'Model', { width: 'col-sm-4', note: 'Shown in HomeKit. Filled in by the test.' }),
             field(receiver, 'timeout', 'Response timeout (seconds)', { type: 'number', width: 'col-sm-4' })
         ])
     ]));
@@ -325,7 +341,7 @@ function renderTest(receiver) {
     if (!nodes) return;
     nodes.button.disabled = receiver.test?.state === 'testing';
     nodes.status.replaceChildren(testStatus(receiver));
-    nodes.inputs.replaceChildren(renderInputs(receiver)); // offers the sources found
+    nodes.inputs.replaceChildren(renderInputs(receiver)); // shows the inputs found
 }
 
 function render() {
@@ -354,7 +370,8 @@ async function testReceiver(receiver) {
             port: toInteger(receiver.port, DEFAULTS.port)
         });
         receiver.test = { state: 'ok', result };
-        receiver.sources = result.sources;
+        fillIn(receiver, result);
+        edited(receiver);
     } catch (error) {
         receiver.test = { state: 'error', message: error.message };
     }
@@ -368,15 +385,15 @@ async function load() {
         configs = await homebridge.getPluginConfig();
         const config = configs.find(entry => entry.platform === PLATFORM_NAME);
         receivers = (Array.isArray(config?.receivers) ? config.receivers : []).map(fromConfig);
-        // Sources from an earlier test or from the plugin, until a test succeeds
+        const before = JSON.stringify(receivers);
         await Promise.all(receivers.filter(receiver => receiver.host.trim()).map(async receiver => {
-            const known = await homebridge.request('/known', {
+            fillIn(receiver, await homebridge.request('/known', {
                 host: receiver.host.trim(),
                 port: toInteger(receiver.port, DEFAULTS.port)
-            }).catch(() => ({}));
-            receiver.sources = known.sources ?? [];
+            }).catch(() => ({})));
         }));
         render();
+        if (JSON.stringify(receivers) !== before) updateConfig();
         return true;
     } catch (error) {
         setPageStatus(`Could not load the plugin configuration: ${error.message}`, 'error');

@@ -26,7 +26,7 @@ A player accepts about four LPEC connections. The plugin keeps one open; **Test*
 ### Setup
 
 1. Give the player a fixed IP address, or reserve one in the DHCP server.
-2. In the plugin's settings, add a receiver, enter its name and address, and press **Test**. It should show the model, the current input and the volume.
+2. In the plugin's settings, add a receiver, enter its name and address, and press **Test**. It should show the model, current input and volume, add its inputs, and fill in the model under **Advanced**. Rename the inputs as you like, and remove those you do not want.
 3. Save, and restart Homebridge.
 4. [Add the receiver to the Home app](#adding-the-receiver-to-the-home-app).
 
@@ -35,8 +35,8 @@ A player accepts about four LPEC connections. The plugin keeps one open; **Test*
 Configure the plugin in the Homebridge Config UI. Its settings page has a card per receiver, with:
 
 - **Name** and **IP address or hostname**.
-- **Test**, which reads the player's state, sources, model, serial number and software version, and shows them or the error. It never turns the player on or changes it. The page tests each receiver when it opens.
-- **Inputs**: leave this empty to show the player's visible sources, with the names set in the Linn app. To show fewer, or with other names or in another order, press **Choose inputs** after a test, and change the list.
+- **Test**, which reads the player's state, sources, model, serial number and software version, and shows them or the error. It fills in the model and inputs if these are empty. It never turns the player on or changes it. The page tests each receiver when it opens.
+- **Inputs**: a name and a source each, in the order HomeKit shows them. If there are none, **Test** adds all the player's visible sources, with the names set in the Linn app. Sources that are not in the list are shown in green, to add with one click.
 - **Advanced**: LPEC port, model and response timeout.
 
 Save with the settings window's Save button, then restart Homebridge for the plugin to use the changes.
@@ -66,22 +66,22 @@ In the Homebridge config, the settings are stored as:
 | `name` | `Linn <host>` | Name of the receiver in HomeKit. |
 | `host` | | IP address or hostname of the player. |
 | `port` | `23` | LPEC TCP port. |
-| `inputs` | the player's visible sources | Inputs to show, each a `source` and a `name`. |
-| `model` | as reported | Model shown in HomeKit. |
+| `inputs` | none | Inputs to show, each a `name` and a `source`. Filled in by **Test**. |
+| `model` | as reported | Model shown in HomeKit. Filled in by **Test**. After replacing the player, clear it and test again. |
 | `timeout` | `5` | Seconds to wait for the player to connect or reply. |
 
 A `source` is the source's system name, which stays the same when the source is renamed. Names include `Playlist`, `Radio`, `UPnP AV`, `Songcast`, `Net Aux` (AirPlay), `Spotify`, `Roon`, `Bluetooth`, `Analog`, `Phono`, `SPDIF`, `TOSLINK`, `HDMI1` and `HDMI ARC`, some with a number. `node lpec-cli.js <host> sources` lists those a player has.
 
 ### Adding the receiver to the Home app
 
-HomeKit shows only one television or receiver per bridge, so each player is published as a separate accessory and not through the bridge. After restarting Homebridge, add it in the Home app with **Add Accessory** → **More options…**, and enter the Homebridge bridge's setup code (also shown in the log). Do this once per player. On the first start, wait until the log says it is connected to the player, so its inputs are known.
+HomeKit shows only one television or receiver per bridge, so each player is published as a separate accessory and not through the bridge. After restarting Homebridge, add it in the Home app with **Add Accessory** → **More options…**, and enter the Homebridge bridge's setup code (also shown in the log). Do this once per player.
 
 The accessory's identity is its host and port: changing one of these makes it a new accessory, which has to be added again.
 
 ### Accessories and controls
 
 - **Power** (Active) puts the player in standby or takes it out. A Sneaky DSM woke in about 0.2 seconds.
-- **Inputs**: choosing an input of a player in standby turns it on first. Without configured inputs, sources that are added, renamed, hidden or shown in the Linn app follow in HomeKit. A name set in the Home app is kept. If the player is on a source that is not one of the inputs, this is logged.
+- **Inputs**: choosing an input of a player in standby turns it on first. An input that the player does not have is logged when it connects. If the player is on a source that is not one of the inputs, this is logged.
 - **Volume** is the number the Linn app shows, not a percentage of the maximum. More than the volume limit set on the player is set to that limit: with a limit of 80, asking Siri for 100% gives 80. **Check that limit**: a request for full volume is carried out up to it. The Home app does not show volume; it is used by the Remote's volume buttons (one step per press), Siri and automations.
 - **Startup volume and input**: when it wakes, the player can set its own startup volume and source. A Sneaky DSM did: a volume set while it was in standby was replaced when it woke. An input chosen in HomeKit is selected after that, so it is kept. For a volume at power on, change the startup volume on the player, or set the volume once it is on.
 - **Mute** mutes the player.

@@ -41,7 +41,7 @@
             "model": {
               "title": "Model",
               "type": "string",
-              "description": "Shown in HomeKit. Leave empty for the model the player reports."
+              "description": "Shown in HomeKit. Filled in by the test."
             },
             "timeout": {
               "title": "Response timeout (seconds)",
@@ -53,7 +53,7 @@
             "inputs": {
               "title": "Inputs",
               "type": "array",
-              "description": "The inputs to show in HomeKit. Without any, the player's visible sources are shown, with the names set in the Linn app.",
+              "description": "The inputs to show in HomeKit. Filled in by the test.",
               "items": {
                 "type": "object",
                 "properties": {

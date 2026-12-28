@@ -1,8 +1,7 @@
 // What is kept per receiver, by address, in linn-dsm/ in the Homebridge storage
 // folder: names and visibility set in the Home app, and the model, serial
-// number, software version and sources the player reported, so HomeKit gets
-// them at a start while the player cannot be reached. Used by the plugin and by
-// the Test button of the settings page.
+// number, software version and sources the player reported. Used by the plugin
+// and by the settings page.
 
 const fs = require('fs');
 const path = require('path');
