@@ -78,11 +78,17 @@ HomeKit shows only one television or receiver per bridge, so each player is publ
 
 The accessory's identity is its host and port: changing one of these makes it a new accessory, which has to be added again.
 
+### Using the Remote
+
+Open the Remote in Control Center, tap the device name at the top and choose the receiver. iOS shows it with a television icon.
+
+If the receiver is not listed, check whether there is a television in the same room in the Home app. In one home, the Remote did not list the receiver while it shared a room with a television, and listed it once it was moved to another room. Give the receiver a room of its own, such as "Living Room Audio", and put both rooms in a zone to control them together with Siri.
+
 ### Accessories and controls
 
 - **Power** (Active) puts the player in standby or takes it out. A Sneaky DSM woke in about 0.2 seconds.
 - **Inputs**: choosing an input of a player in standby turns it on first. An input that the player does not have is logged when it connects. If the player is on a source that is not one of the inputs, this is logged.
-- **Volume** is the number the Linn app shows, not a percentage of the maximum. More than the volume limit set on the player is set to that limit: with a limit of 80, asking Siri for 100% gives 80. **Check that limit**: a request for full volume is carried out up to it. The Home app does not show volume; it is used by the Remote's volume buttons (one step per press), Siri and automations.
+- **Volume** is the number the Linn app shows, not a percentage of the maximum. More than the volume limit set on the player is set to that limit: with a limit of 80, 100% gives 80. **Check that limit**: a request for full volume is carried out up to it. In the Remote, the iPhone's volume buttons change it by one step per press. The Home app may not show volume, and whether Siri and automations can set it depends on Apple; that was not tested.
 - **Startup volume and input**: when it wakes, the player can set its own startup volume and source. A Sneaky DSM did: a volume set while it was in standby was replaced when it woke. An input chosen in HomeKit is selected after that, so it is kept. For a volume at power on, change the startup volume on the player, or set the volume once it is on.
 - **Mute** mutes the player.
 - **Names and visibility** set in the Home app, and the model, serial number, software version and sources the player reported, are kept across restarts, in `linn-dsm/` in the Homebridge storage folder.
