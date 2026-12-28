@@ -48,7 +48,7 @@ function fromConfig(config = {}) {
             name: text(input?.name),
             source: text(input?.source)
         })),
-        sources: [], // [{ systemName, name }] the player has, once known
+        sources: [], // [{ systemName, name, visible }] the player has, once known
         test: null // { state: 'testing' | 'ok' | 'error', result | message }
     };
 }
@@ -163,16 +163,17 @@ function field(receiver, key, label, { type = 'text', placeholder = '', note = '
     ]);
 }
 
-// Fill in what is known of a receiver where its fields are empty
-function fillIn(receiver, { model, sources = [] }) {
+// Fill in what is known of a receiver where its fields are empty, or replace
+// what they have. Sources hidden in the Linn app are not added, only offered.
+function fillIn(receiver, { model, sources = [] }, replace = false) {
     receiver.sources = sources;
-    if (!receiver.model.trim() && model) {
+    if (model && (replace || !receiver.model.trim())) {
         receiver.model = model;
         const input = document.getElementById(`receiver-${receiver.key}-model`);
         if (input) input.value = model;
     }
-    if (!receiver.inputs.length) {
-        receiver.inputs = sources.map(({ systemName, name }) => ({ name, source: systemName }));
+    if (sources.length && (replace || !receiver.inputs.length)) {
+        receiver.inputs = sources.filter(source => source.visible !== false).map(({ systemName, name }) => ({ name, source: systemName }));
     }
 }
 
@@ -194,7 +195,7 @@ function renderInputs(receiver) {
         element('div', { className: 'form-label', textContent: 'Inputs' }),
         element('div', {
             className: 'note mb-2',
-            textContent: 'Shown in this order. The first test adds all the player\'s inputs: rename them, or remove those you do not want.'
+            textContent: 'Shown in this order. Rename them, or remove those you do not want. Keep inputs the player switches to by itself, such as Spotify and Net Aux (AirPlay).'
         })
     ]);
 
@@ -255,7 +256,7 @@ function renderInputs(receiver) {
     });
 
     if (!receiver.inputs.length) {
-        box.append(element('div', { className: 'note mb-2', textContent: 'No inputs yet: test the receiver to add them.' }));
+        box.append(element('div', { className: 'note mb-2', textContent: 'No inputs yet: Test and configure adds them.' }));
     }
 
     const buttons = element('div', { className: 'd-flex flex-wrap gap-2' });
@@ -267,10 +268,11 @@ function renderInputs(receiver) {
     buttons.append(addButton);
 
     // The sources the player has that are not listed yet
-    for (const { systemName, name } of receiver.sources) {
+    for (const { systemName, name, visible } of receiver.sources) {
         if (receiver.inputs.some(input => input.source === systemName)) continue;
         const addReported = element('button', {
-            className: 'btn btn-sm btn-outline-success', type: 'button', textContent: `Add ${name}`
+            className: 'btn btn-sm btn-outline-success', type: 'button',
+            textContent: `Add ${name}${visible === false ? ' (hidden in the Linn app)' : ''}`
         });
         addReported.addEventListener('click', () => {
             receiver.inputs.push({ name, source: systemName });
@@ -297,13 +299,17 @@ function renderReceiver(receiver, index) {
         edited(receiver);
     });
     const testButton = element('button', {
-        className: 'btn btn-secondary', type: 'button', textContent: 'Test', disabled: receiver.test?.state === 'testing'
+        className: 'btn btn-secondary', type: 'button', textContent: 'Test and configure', disabled: receiver.test?.state === 'testing'
     });
-    testButton.addEventListener('click', () => testReceiver(receiver));
+    testButton.addEventListener('click', () => testReceiver(receiver, true));
     const status = element('div', { role: 'status', 'aria-live': 'polite' }, [testStatus(receiver)]);
     body.append(element('div', { className: 'mb-2' }, [
         element('label', { className: 'form-label', htmlFor: hostId, textContent: 'IP address or hostname' }),
         element('div', { className: 'input-group' }, [hostInput, testButton]),
+        element('div', {
+            className: 'note mt-1',
+            textContent: 'Test and configure replaces the model and inputs below with the player\'s own. Nothing is kept until you save.'
+        }),
         status
     ]));
 
@@ -315,7 +321,7 @@ function renderReceiver(receiver, index) {
         element('summary', { textContent: 'Advanced' }),
         element('div', { className: 'row mt-2' }, [
             field(receiver, 'port', 'LPEC port', { type: 'number', width: 'col-sm-4' }),
-            field(receiver, 'model', 'Model', { width: 'col-sm-4', note: 'Shown in HomeKit. Filled in by the test.' }),
+            field(receiver, 'model', 'Model', { width: 'col-sm-4', note: 'Shown in HomeKit. Set by Test and configure.' }),
             field(receiver, 'timeout', 'Response timeout (seconds)', { type: 'number', width: 'col-sm-4' })
         ])
     ]));
@@ -356,7 +362,8 @@ function render() {
 
 // --- Testing (read-only) ---
 
-async function testReceiver(receiver) {
+// configure: replace the model and inputs, instead of filling in empty ones
+async function testReceiver(receiver, configure = false) {
     if (!receiver.host.trim()) {
         receiver.test = { state: 'error', message: 'enter an IP address or hostname first.' };
         renderTest(receiver);
@@ -370,7 +377,7 @@ async function testReceiver(receiver) {
             port: toInteger(receiver.port, DEFAULTS.port)
         });
         receiver.test = { state: 'ok', result };
-        fillIn(receiver, result);
+        fillIn(receiver, result, configure);
         edited(receiver);
     } catch (error) {
         receiver.test = { state: 'error', message: error.message };
@@ -409,7 +416,8 @@ addReceiverButton.addEventListener('click', () => {
     document.getElementById(`receiver-${receiver.key}-name`)?.focus();
 });
 
-// Test the configured receivers straight away (read-only), one at a time
+// Test the configured receivers straight away (read-only), one at a time. This
+// keeps the model and inputs that are set.
 load().then(async loaded => {
     if (!loaded) return;
     for (const receiver of [...receivers]) {

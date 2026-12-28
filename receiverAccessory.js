@@ -5,7 +5,7 @@
 // the Home app never waits on the player.
 
 const { LinnPlayer } = require('./Lpec.js');
-const { storedFile, readStored, writeStored, learn } = require('./StoredSettings.js');
+const { storedFile, readStored, writeStored, learn, usableSources } = require('./StoredSettings.js');
 
 class LinnReceiver {
     constructor(platform, accessory, config) {
@@ -87,7 +87,7 @@ class LinnReceiver {
         this.tv.addLinkedService(this.speaker);
 
         const inputs = this.configuredInputs();
-        if (!inputs.length) this.log.warn(`${this.label}: no inputs configured; Test in the plugin's settings adds them`);
+        if (!inputs.length) this.log.warn(`${this.label}: no inputs configured; Test and configure in the plugin's settings adds them`);
         for (const input of inputs) this.addInput(input);
     }
 
@@ -152,7 +152,7 @@ class LinnReceiver {
         for (const { systemName } of this.inputs.values()) {
             if (!sources.some(source => source.systemName === systemName)) {
                 this.log.warn(`${this.label}: the player has no source "${systemName}"; it has ` +
-                    sources.filter(source => source.visible).map(source => `"${source.systemName}"`).join(', '));
+                    usableSources(sources).map(source => `"${source.systemName}"`).join(', '));
             }
         }
         this.shownSource = undefined;

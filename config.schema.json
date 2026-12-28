@@ -41,7 +41,7 @@
             "model": {
               "title": "Model",
               "type": "string",
-              "description": "Shown in HomeKit. Filled in by the test."
+              "description": "Shown in HomeKit. Set by Test and configure."
             },
             "timeout": {
               "title": "Response timeout (seconds)",
@@ -53,7 +53,7 @@
             "inputs": {
               "title": "Inputs",
               "type": "array",
-              "description": "The inputs to show in HomeKit. Filled in by the test.",
+              "description": "The inputs to show in HomeKit. Set by Test and configure.",
               "items": {
                 "type": "object",
                 "properties": {

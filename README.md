@@ -21,12 +21,12 @@ The plugin uses Linn's [LPEC](https://docs.linn.co.uk/wiki/index.php/Developer:L
 
 LPEC has no password and no encryption, and there is nothing to turn on: anything that can reach port 23 of the player can control it.
 
-A player accepts about four LPEC connections. The plugin keeps one open; **Test** and `lpec-cli.js` briefly use another.
+A player accepts about four LPEC connections. The plugin keeps one open; The settings page and `lpec-cli.js` briefly use another.
 
 ### Setup
 
 1. Give the player a fixed IP address, or reserve one in the DHCP server.
-2. In the plugin's settings, add a receiver, enter its name and address, and press **Test**. It should show the model, current input and volume, add its inputs, and fill in the model under **Advanced**. Rename the inputs as you like, and remove those you do not want.
+2. In the plugin's settings, add a receiver, enter its name and address, and press **Test and configure**. It should show the model, current input and volume, add its inputs, and fill in the model under **Advanced**. Rename the inputs as you like, and remove those you do not want.
 3. Save, and restart Homebridge.
 4. [Add the receiver to the Home app](#adding-the-receiver-to-the-home-app).
 
@@ -35,8 +35,8 @@ A player accepts about four LPEC connections. The plugin keeps one open; **Test*
 Configure the plugin in the Homebridge Config UI. Its settings page has a card per receiver, with:
 
 - **Name** and **IP address or hostname**.
-- **Test**, which reads the player's state, sources, model, serial number and software version, and shows them or the error. It fills in the model and inputs if these are empty. It never turns the player on or changes it. The page tests each receiver when it opens.
-- **Inputs**: a name and a source each, in the order HomeKit shows them. If there are none, **Test** adds all the player's visible sources, with the names set in the Linn app. Sources that are not in the list are shown in green, to add with one click.
+- **Test and configure**, which reads the player's state, sources, model, serial number and software version, and shows them or the error. It then sets the model and inputs to what the player reports, **replacing your own changes to them**: use it for the first setup, or to start again. If the test fails, nothing is replaced. It never turns the player on or changes it. The page also tests each receiver when it opens; that only fills in a model or inputs that are empty.
+- **Inputs**: a name and a source each, in the order HomeKit shows them. **Test and configure** adds the player's visible sources, with the names set in the Linn app. Sources that are not in the list are shown in green, to add with one click, including those hidden in the Linn app. Keep the sources the player switches to by itself, such as Spotify, Net Aux (AirPlay), Songcast and Roon: it can switch to them even if they are hidden or not in the list, and HomeKit then has no input to show.
 - **Advanced**: LPEC port, model and response timeout.
 
 Save with the settings window's Save button, then restart Homebridge for the plugin to use the changes.
@@ -66,8 +66,8 @@ In the Homebridge config, the settings are stored as:
 | `name` | `Linn <host>` | Name of the receiver in HomeKit. |
 | `host` | | IP address or hostname of the player. |
 | `port` | `23` | LPEC TCP port. |
-| `inputs` | none | Inputs to show, each a `name` and a `source`. Filled in by **Test**. |
-| `model` | as reported | Model shown in HomeKit. Filled in by **Test**. After replacing the player, clear it and test again. |
+| `inputs` | none | Inputs to show, each a `name` and a `source`. Set by **Test and configure**. |
+| `model` | as reported | Model shown in HomeKit. Set by **Test and configure**. |
 | `timeout` | `5` | Seconds to wait for the player to connect or reply. |
 
 A `source` is the source's system name, which stays the same when the source is renamed. Names include `Playlist`, `Radio`, `UPnP AV`, `Songcast`, `Net Aux` (AirPlay), `Spotify`, `Roon`, `Bluetooth`, `Analog`, `Phono`, `SPDIF`, `TOSLINK`, `HDMI1` and `HDMI ARC`, some with a number. `node lpec-cli.js <host> sources` lists those a player has.

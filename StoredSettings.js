@@ -24,6 +24,13 @@ function writeStored(file, stored) {
     fs.writeFileSync(file, JSON.stringify(stored, null, 2));
 }
 
+// The sources to offer as inputs: all but the player's internal ones. Those
+// hidden in the Linn app are included, as the player can still switch to them.
+function usableSources(sources) {
+    return sources.filter(source => source.type !== 'Private')
+        .map(({ systemName, name, type, visible }) => ({ systemName, name, type, visible }));
+}
+
 // Take over what a player reports; what it does not report does not erase what
 // is known. Returns whether anything changed.
 function learn(stored, { model, serial, software, sources }) {
@@ -31,11 +38,8 @@ function learn(stored, { model, serial, software, sources }) {
     if (model) stored.model = model;
     if (serial) stored.serial = serial;
     if (software) stored.software = software;
-    if (sources?.length) {
-        stored.sources = sources.filter(source => source.visible)
-            .map(({ systemName, name, type }) => ({ systemName, name, type }));
-    }
+    if (sources?.length) stored.sources = usableSources(sources);
     return JSON.stringify(stored) !== before;
 }
 
-module.exports = { storedFile, readStored, writeStored, learn };
+module.exports = { storedFile, readStored, writeStored, learn, usableSources };

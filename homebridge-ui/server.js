@@ -5,7 +5,7 @@
 const net = require('node:net');
 const { HomebridgePluginUiServer, RequestError } = require('@homebridge/plugin-ui-utils');
 const { LinnPlayer, DEFAULT_PORT } = require('../Lpec.js');
-const { storedFile, readStored, writeStored, learn } = require('../StoredSettings.js');
+const { storedFile, readStored, writeStored, learn, usableSources } = require('../StoredSettings.js');
 
 const HOSTNAME_PATTERN = /^(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)(?:\.(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?))*\.?$/;
 
@@ -44,7 +44,7 @@ class LinnDSMUiServer extends HomebridgePluginUiServer {
             return {
                 power, volume, mute, volumeLimit, model, room, serial, software,
                 source: player.source?.name ?? '',
-                sources: sources.filter(source => source.visible).map(({ systemName, name }) => ({ systemName, name }))
+                sources: usableSources(sources)
             };
         } catch (error) {
             const message = error.code === 'ECONNREFUSED'
