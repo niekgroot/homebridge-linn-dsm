@@ -89,6 +89,9 @@ class LinnReceiver {
         const inputs = this.configuredInputs();
         if (!inputs.length) this.log.warn(`${this.label}: no inputs configured; Test and configure in the plugin's settings adds them`);
         for (const input of inputs) this.addInput(input);
+        // Without this, the Home app lists the inputs in no particular order
+        this.tv.setCharacteristic(C.DisplayOrder,
+            this.platform.api.hap.encode(1, [...this.inputs.keys()].map(uint32)).toString('base64'));
     }
 
     // The inputs from the configuration; a source given more than once is used once
@@ -288,6 +291,13 @@ function identifier(systemName) {
     let hash = 0x811C9DC5;
     for (const byte of Buffer.from(systemName)) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0;
     return (hash & 0x7FFFFFFF) || 1;
+}
+
+// The numbers need four bytes, where hap.encode() would only keep one
+function uint32(number) {
+    const buffer = Buffer.alloc(4);
+    buffer.writeUInt32LE(number);
+    return buffer;
 }
 
 module.exports = { LinnReceiver, identifier };
