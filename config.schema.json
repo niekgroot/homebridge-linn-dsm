@@ -50,6 +50,14 @@
               "minimum": 1,
               "maximum": 30
             },
+            "noResponseAfter": {
+              "title": "No Response after not answering for (seconds)",
+              "type": "integer",
+              "default": 30,
+              "minimum": 0,
+              "maximum": 300,
+              "description": "Until then, HomeKit shows the player as it was. 0: as soon as the connection is lost."
+            },
             "inputs": {
               "title": "Inputs",
               "type": "array",
@@ -108,7 +116,8 @@
           "items": [
             "receivers[].port",
             "receivers[].model",
-            "receivers[].timeout"
+            "receivers[].timeout",
+            "receivers[].noResponseAfter"
           ]
         }
       ]

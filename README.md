@@ -37,7 +37,7 @@ Configure the plugin in the Homebridge Config UI. Its settings page has a card p
 - **Name** and **IP address or hostname**.
 - **Test and configure**, which reads the player's state, sources, model, serial number and software version, and shows them or the error. It then sets the model and inputs to what the player reports, **replacing your own changes to them**: use it for the first setup, or to start again. If the test fails, nothing is replaced. It never turns the player on or changes it. The page also tests each receiver when it opens; that only fills in a model or inputs that are empty.
 - **Inputs**: a name and a source each, in the order HomeKit shows them. **Test and configure** adds the player's visible sources, with the names set in the Linn app. Sources that are not in the list are shown in green, to add with one click, including those hidden in the Linn app. Keep the sources the player switches to by itself, such as Spotify, Net Aux (AirPlay), Songcast and Roon: it can switch to them even if they are hidden or not in the list, and HomeKit then has no input to show.
-- **Advanced**: LPEC port, model and response timeout.
+- **Advanced**: LPEC port, model, response timeout, and how long the player may be unreachable before HomeKit shows No Response.
 
 Save with the settings window's Save button, then restart Homebridge for the plugin to use the changes.
 
@@ -69,6 +69,7 @@ In the Homebridge config, the settings are stored as:
 | `inputs` | none | Inputs to show, each a `name` and a `source`. Set by **Test and configure**. |
 | `model` | as reported | Model shown in HomeKit. Set by **Test and configure**. |
 | `timeout` | `5` | Seconds to wait for the player to connect or reply. |
+| `noResponseAfter` | `30` | Seconds the player may be unreachable before HomeKit shows it as No Response (0–300; 0: as soon as the connection is lost). |
 
 A `source` is the source's system name, which stays the same when the source is renamed. Names include `Playlist`, `Radio`, `UPnP AV`, `Songcast`, `Net Aux` (AirPlay), `Spotify`, `Roon`, `Bluetooth`, `Analog`, `Phono`, `SPDIF`, `TOSLINK`, `HDMI1` and `HDMI ARC`, some with a number. `node lpec-cli.js <host> sources` lists those a player has.
 
@@ -99,8 +100,8 @@ If the receiver is not listed, check whether there is a television in the same r
 |---|---|
 | Connect, and each reply | 5 seconds (`timeout`) |
 | Check that the connection works, and that power and input are as shown | Every 30 seconds |
-| Reconnect after the connection is lost | After 1 second, then after 2, 5, 10 and every 30 seconds |
-| Shown as off | When the connection is lost and two attempts in a row to restore it fail. This is logged, as is the connection's return. |
+| Reconnect after the connection is lost | Every 2 seconds, and every 10 seconds once HomeKit shows No Response |
+| Not reachable | Shown as it was for 30 seconds (`noResponseAfter`), then **No Response** until the connection is back. Both are logged. A player that loses power is noticed at the next check, so that can take about 35 seconds longer. |
 | Command from HomeKit while not connected | Connects at once. If that fails, the error is logged and HomeKit shows no response. |
 
 ### Checking the connection

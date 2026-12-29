@@ -7,6 +7,10 @@
 const { LinnPlayer } = require('./Lpec.js');
 const { storedFile, readStored, writeStored, learn, usableSources } = require('./StoredSettings.js');
 
+// A player that cannot be reached is shown as it was for this long
+// (noResponseAfter); then HomeKit shows No Response
+const NO_RESPONSE_AFTER_S = 30;
+
 class LinnReceiver {
     constructor(platform, accessory, config) {
         this.platform = platform;
@@ -20,6 +24,10 @@ class LinnReceiver {
         // What HomeKit is shown
         this.state = { power: false, volume: 0, mute: false, input: 0 };
         this.inputs = new Map(); // identifier -> { systemName, name, service }
+        const seconds = Number(config.noResponseAfter ?? NO_RESPONSE_AFTER_S);
+        this.noResponseAfter = (seconds >= 0 && seconds <= 300 ? seconds : NO_RESPONSE_AFTER_S) * 1000;
+        this.silentSince = undefined; // when the connection was lost
+        this.noResponse = false; // shown in HomeKit as No Response
 
         this.storageFile = storedFile(platform.api.user.storagePath(), config);
         this.stored = readStored(this.storageFile);
@@ -30,15 +38,17 @@ class LinnReceiver {
             host: config.host,
             port: config.port || undefined,
             timeout: (config.timeout || 5) * 1000,
+            retryQuicklyFor: this.noResponseAfter,
             log: this.log
         });
         this.player.on('connected', () => this.onConnected());
         this.player.on('change', () => this.update());
-        this.player.on('unreachable', error => this.onUnreachable(error));
+        this.player.on('lost', error => this.onLost(error));
         this.player.start();
     }
 
     stop() {
+        clearTimeout(this.noResponseTimer);
         this.player.close();
     }
 
@@ -60,11 +70,11 @@ class LinnReceiver {
         this.tv.setCharacteristic(C.SleepDiscoveryMode, C.SleepDiscoveryMode.ALWAYS_DISCOVERABLE);
 
         this.tv.getCharacteristic(C.Active)
-            .onGet(() => this.state.power ? C.Active.ACTIVE : C.Active.INACTIVE)
+            .onGet(() => this.responding(() => this.state.power ? C.Active.ACTIVE : C.Active.INACTIVE))
             .onSet(value => this.setPower(value === C.Active.ACTIVE));
 
         this.tv.getCharacteristic(C.ActiveIdentifier)
-            .onGet(() => this.state.input)
+            .onGet(() => this.responding(() => this.state.input))
             .onSet(value => this.selectInput(value));
 
         // Required by HomeKit for a television service
@@ -76,10 +86,10 @@ class LinnReceiver {
             .setCharacteristic(C.Active, C.Active.ACTIVE)
             .setCharacteristic(C.VolumeControlType, C.VolumeControlType.ABSOLUTE);
         this.speaker.getCharacteristic(C.Mute)
-            .onGet(() => this.state.mute)
+            .onGet(() => this.responding(() => this.state.mute))
             .onSet(value => this.setMute(Boolean(value)));
         this.speaker.getCharacteristic(C.Volume)
-            .onGet(() => this.state.volume)
+            .onGet(() => this.responding(() => this.state.volume))
             .onSet(value => this.setVolume(value));
         // The volume buttons of the Remote in Control Center
         this.speaker.getCharacteristic(C.VolumeSelector)
@@ -151,7 +161,7 @@ class LinnReceiver {
 
     onConnected() {
         const { model, sources } = this.player.state;
-        this.log.info(`${this.label}: connected to ${this.config.host}`);
+        if (!this.answered()) this.log.info(`${this.label}: connected to ${this.config.host}`);
         for (const { systemName } of this.inputs.values()) {
             if (!sources.some(source => source.systemName === systemName)) {
                 this.log.warn(`${this.label}: the player has no source "${systemName}"; it has ` +
@@ -163,10 +173,41 @@ class LinnReceiver {
         this.readInformation(model);
     }
 
-    onUnreachable(error) {
-        this.log.warn(`${this.label}: no connection to ${this.config.host} (${error.message}), shown as off`);
-        this.state.power = false;
-        this.updateHomeKit();
+    // The connection was lost, or an attempt to restore it failed: keep showing
+    // the last state for a while, as most gaps are short
+    onLost(error) {
+        this.lostError = error;
+        if (this.silentSince !== undefined) return;
+        this.silentSince = Date.now();
+        this.noResponseTimer = setTimeout(() => {
+            this.noResponse = true;
+            const seconds = Math.round(this.noResponseAfter / 1000);
+            this.log.warn(`${this.label}: no connection to ${this.config.host}${seconds ? ` for ${seconds} seconds` : ''} ` +
+                `(${this.lostError.message}); HomeKit shows No Response`);
+            this.updateHomeKit();
+        }, this.noResponseAfter);
+    }
+
+    // The connection is back: end a gap, and log it. Returns whether a gap ended.
+    answered() {
+        if (this.silentSince === undefined) return false;
+        clearTimeout(this.noResponseTimer);
+        const seconds = Math.round((Date.now() - this.silentSince) / 1000);
+        this.log.info(`${this.label}: ${this.noResponse ? 'connected again' : 'connected'}, after ${seconds} seconds without a connection`);
+        this.silentSince = undefined;
+        this.noResponse = false;
+        return true;
+    }
+
+    // A value for HomeKit, or No Response while the player cannot be reached
+    responding(value) {
+        if (this.noResponse) throw this.communicationFailure();
+        return value();
+    }
+
+    communicationFailure() {
+        const { HapStatusError, HAPStatus } = this.platform.api.hap;
+        return new HapStatusError(HAPStatus.SERVICE_COMMUNICATION_FAILURE);
     }
 
     update() {
@@ -192,10 +233,11 @@ class LinnReceiver {
 
     updateHomeKit() {
         const C = this.Characteristic;
-        this.tv.updateCharacteristic(C.Active, this.state.power ? C.Active.ACTIVE : C.Active.INACTIVE);
-        this.tv.updateCharacteristic(C.ActiveIdentifier, this.state.input);
-        this.speaker.updateCharacteristic(C.Volume, this.state.volume);
-        this.speaker.updateCharacteristic(C.Mute, this.state.mute);
+        const failure = this.noResponse ? this.communicationFailure() : undefined;
+        this.tv.updateCharacteristic(C.Active, failure ?? (this.state.power ? C.Active.ACTIVE : C.Active.INACTIVE));
+        this.tv.updateCharacteristic(C.ActiveIdentifier, failure ?? this.state.input);
+        this.speaker.updateCharacteristic(C.Volume, failure ?? this.state.volume);
+        this.speaker.updateCharacteristic(C.Mute, failure ?? this.state.mute);
     }
 
     async readInformation(model) {
@@ -222,8 +264,7 @@ class LinnReceiver {
             return await action();
         } catch (error) {
             this.log.error(`${this.label}: ${description} failed: ${error.message}`);
-            const { HapStatusError, HAPStatus } = this.platform.api.hap;
-            throw new HapStatusError(HAPStatus.SERVICE_COMMUNICATION_FAILURE);
+            throw this.communicationFailure();
         }
     }
 

@@ -15,9 +15,7 @@ const PRODUCT = 'Ds/Product 1';
 const VOLUME = 'Ds/Volume 1';
 
 // Time between connection attempts: the first is soon, for a player that restarts
-const RECONNECT_MS = [1000, 2000, 5000, 10000, 30000];
-// Attempts in a row that must fail before the player is reported unreachable
-const UNREACHABLE_ATTEMPTS = 2;
+const RECONNECT_MS = { quick: 2000, slow: 10000 };
 // After connecting, older firmware answers the first line sent with a spurious
 // error (a documented bug): an empty line is sent, and errors are ignored this long
 const FIRST_LINE_MS = 200;
@@ -75,14 +73,15 @@ function isTrue(value) {
 // Events:
 //   connected              the state has been read
 //   change                 the state changed
-//   unreachable (error)    the player could not be reached, or was lost and did not come back
+//   lost (error)           the connection was lost, or an attempt to connect failed
 class LinnPlayer extends EventEmitter {
-    constructor({ host, port = DEFAULT_PORT, timeout = 5000, checkInterval = 30000, log = {} }) {
+    constructor({ host, port = DEFAULT_PORT, timeout = 5000, checkInterval = 30000, retryQuicklyFor = 30000, log = {} }) {
         super();
         this.host = host;
         this.port = port;
         this.timeout = timeout;
         this.checkInterval = checkInterval;
+        this.retryQuicklyFor = retryQuicklyFor;
         this.debug = message => log.debug?.(`${host}: ${message}`);
         this.connected = false;
         this.resetState();
@@ -106,8 +105,7 @@ class LinnPlayer extends EventEmitter {
     // Connect, and stay connected until close()
     start() {
         this.staying = true;
-        this.failures = 0;
-        this.connect().catch(() => {}); // reported by 'unreachable'
+        this.connect().catch(() => {}); // reported by 'lost'
     }
 
     close() {
@@ -123,7 +121,7 @@ class LinnPlayer extends EventEmitter {
             clearTimeout(this.reconnectTimer);
             this.connecting = this.open()
                 .then(() => {
-                    this.failures = 0;
+                    this.lostAt = undefined;
                     this.connected = true;
                     this.scheduleCheck();
                     this.emit('connected');
@@ -139,15 +137,15 @@ class LinnPlayer extends EventEmitter {
     }
 
     retryLater(error) {
-        this.failures = (this.failures || 0) + 1;
-        this.debug(`not connected (${error.message}), attempt ${this.failures}`);
-        if (this.failures === UNREACHABLE_ATTEMPTS) this.emit('unreachable', error);
+        this.debug(`not connected (${error.message})`);
+        this.lostAt ??= Date.now();
         this.reconnectSoon();
+        this.emit('lost', error);
     }
 
     reconnectSoon() {
         clearTimeout(this.reconnectTimer);
-        const ms = RECONNECT_MS[Math.min(this.failures, RECONNECT_MS.length - 1)];
+        const ms = Date.now() - this.lostAt < this.retryQuicklyFor ? RECONNECT_MS.quick : RECONNECT_MS.slow;
         this.reconnectTimer = setTimeout(() => this.connect().catch(() => {}), ms);
     }
 
@@ -241,7 +239,9 @@ class LinnPlayer extends EventEmitter {
         this.drop(error);
         if (!wasConnected || !this.staying) return;
         this.debug(`connection lost (${error.message}), reconnecting`);
+        this.lostAt = Date.now();
         this.reconnectSoon();
+        this.emit('lost', error);
     }
 
     // --- Lines ---

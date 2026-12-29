@@ -3,7 +3,7 @@
 // receiver only reads from it, and fills in its model and inputs (see ../server.js).
 const PLATFORM_NAME = 'LinnDSM';
 const DEFAULT_NAME = 'Linn DSM'; // shown as the log prefix
-const DEFAULTS = { port: 23, timeout: 5 };
+const DEFAULTS = { port: 23, timeout: 5, noResponseAfter: 30 };
 
 const container = document.getElementById('receivers');
 const pageStatus = document.getElementById('page-status');
@@ -44,6 +44,7 @@ function fromConfig(config = {}) {
         port: text(config.port ?? DEFAULTS.port),
         model: text(config.model),
         timeout: text(config.timeout ?? DEFAULTS.timeout),
+        noResponseAfter: text(config.noResponseAfter ?? DEFAULTS.noResponseAfter),
         inputs: (Array.isArray(config.inputs) ? config.inputs : []).map(input => ({
             name: text(input?.name),
             source: text(input?.source)
@@ -70,6 +71,8 @@ function toConfig(receiver) {
     if (receiver.model.trim()) config.model = receiver.model.trim();
     const timeout = toInteger(receiver.timeout, DEFAULTS.timeout);
     if (timeout !== DEFAULTS.timeout) config.timeout = timeout;
+    const noResponseAfter = toInteger(receiver.noResponseAfter, DEFAULTS.noResponseAfter);
+    if (noResponseAfter !== DEFAULTS.noResponseAfter) config.noResponseAfter = noResponseAfter;
 
     const inputs = receiver.inputs
         .filter(input => input.source)
@@ -92,6 +95,10 @@ function problems(receiver) {
     if (receiver.port.trim() && !(Number.isInteger(port) && port >= 1 && port <= 65535)) list.push('The port must be 1 to 65535.');
     const timeout = Number(receiver.timeout);
     if (receiver.timeout.trim() && !(timeout >= 1 && timeout <= 30)) list.push('The timeout must be 1 to 30 seconds.');
+    const noResponseAfter = Number(receiver.noResponseAfter);
+    if (receiver.noResponseAfter.trim() && !(Number.isInteger(noResponseAfter) && noResponseAfter >= 0 && noResponseAfter <= 300)) {
+        list.push('No Response after must be 0 to 300 seconds.');
+    }
 
     const seen = new Set();
     for (const input of receiver.inputs) {
@@ -322,7 +329,11 @@ function renderReceiver(receiver, index) {
         element('div', { className: 'row mt-2' }, [
             field(receiver, 'port', 'LPEC port', { type: 'number', width: 'col-sm-4' }),
             field(receiver, 'model', 'Model', { width: 'col-sm-4', note: 'Shown in HomeKit. Set by Test and configure.' }),
-            field(receiver, 'timeout', 'Response timeout (seconds)', { type: 'number', width: 'col-sm-4' })
+            field(receiver, 'timeout', 'Response timeout (seconds)', { type: 'number', width: 'col-sm-4' }),
+            field(receiver, 'noResponseAfter', 'No Response after not answering for (seconds)', {
+                type: 'number', width: 'col-sm-4',
+                note: 'Until then, HomeKit shows the player as it was. 0: at once.'
+            })
         ])
     ]));
 
