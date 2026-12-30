@@ -327,8 +327,8 @@ function renderReceiver(receiver, index) {
     body.append(element('details', { className: 'mb-2' }, [
         element('summary', { textContent: 'Advanced' }),
         element('div', { className: 'row mt-2' }, [
-            field(receiver, 'port', 'LPEC port', { type: 'number', width: 'col-sm-4' }),
             field(receiver, 'model', 'Model', { width: 'col-sm-4', note: 'Shown in HomeKit. Set by Test and configure.' }),
+            field(receiver, 'port', 'Port', { type: 'number', width: 'col-sm-4', note: 'LPEC, normally 23.' }),
             field(receiver, 'timeout', 'Response timeout (seconds)', { type: 'number', width: 'col-sm-4' }),
             field(receiver, 'noResponseAfter', 'No Response after not answering for (seconds)', {
                 type: 'number', width: 'col-sm-4',

@@ -37,7 +37,7 @@ Configure the plugin in the Homebridge Config UI. Its settings page has a card p
 - **Name** and **IP address or hostname**.
 - **Test and configure**, which reads the player's state, sources, model, serial number and software version, and shows them or the error. It then sets the model and inputs to what the player reports, **replacing your own changes to them**: use it for the first setup, or to start again. If the test fails, nothing is replaced. It never turns the player on or changes it. The page also tests each receiver when it opens; that only fills in a model or inputs that are empty.
 - **Inputs**: a name and a source each, in the order HomeKit shows them. **Test and configure** adds the player's visible sources, with the names set in the Linn app. Sources that are not in the list are shown in green, to add with one click, including those hidden in the Linn app. Keep the sources the player switches to by itself, such as Spotify, Net Aux (AirPlay), Songcast and Roon: it can switch to them even if they are hidden or not in the list, and HomeKit then has no input to show.
-- **Advanced**: LPEC port, model, response timeout, and how long the player may be unreachable before HomeKit shows No Response.
+- **Advanced**: model, port, response timeout, and how long the player may be unreachable before HomeKit shows No Response.
 
 Save with the settings window's Save button, then restart Homebridge for the plugin to use the changes.
 
